@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="dashboard-header">
+    <h1>Cyber Threat Intelligence Dashboard</h1>
+    <p class="subtitle">Monitor and analyze potential threats in real-time</p>
+  </div>
+
+  <div class="dashboard-grid">
+    <section class="controls card">
+      <h2>Threat Lookup</h2>
+      <form action="/lookup" method="post" id="lookup-form">
+        <div class="input-group">
+          <input type="text" name="ioc" placeholder="Enter IP or Domain" required />
+          <select name="tag">
+            <option value="">--Tag (optional)--</option>
+            <option>Phishing</option>
+            <option>Malware</option>
+            <option>Botnet</option>
+            <option>Suspicious</option>
+          </select>
+        </div>
+        <div class="button-group">
+          <button type="submit" class="primary">Check IOC</button>
+          <button type="button" id="exportBtn" class="export">Export CSV</button>
+        </div>
+        <div id="exportMessage" class="alert-success" style="display: none;"></div>
+      </form>
+    </section>
+
+  <script>
+    document.getElementById('exportBtn').addEventListener('click', function() {
+      fetch('/export')
+        .then(response => response.json())
+        .then(data => {
+          const messageEl = document.getElementById('exportMessage');
+          messageEl.textContent = data.message;
+          messageEl.style.display = 'inline';
+          setTimeout(() => {
+            messageEl.style.display = 'none';
+          }, 3000);
+        })
+        .catch(error => {
+          console.error('Export failed:', error);
+        });
+    });
+  </script>
+
+    <section id="viz" class="card">
+      <h2>Threat Score Visualization</h2>
+      <div id="chart"></div>
+    </section>
+
+    <section id="recent" class="card">
+      <div class="table-header">
+        <h2>Recent Lookups</h2>
+        <div class="table-actions">
+          <input type="text" id="tableSearch" placeholder="Search records..." class="search-input">
+        </div>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>IOC</th>
+              <th>Threat Score</th>
+              <th>Country/Domain</th>
+              <th>Tag</th>
+              <th>When (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for item in data %}
+          <tr>
+            <td><span class="ioc-value">{{ item.get('ip', item.get('domain', 'N/A')) }}</span></td>
+            <td>
+              {% set score = item.get('abuseConfidenceScore', item.get('malicious', 0)) %}
+              <div class="threat-score {% if score > 75 %}high{% elif score > 25 %}medium{% else %}low{% endif %}">
+                {{ score if score != 'N/A' else '0' }}
+              </div>
+            </td>
+            <td>{{ item.get('countryCode', item.get('domain', '-')) }}</td>
+            <td><span class="tag">{{ item.get('tag', '-') }}</span></td>
+            <td>{{ item.get('queried_at', '-') }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+<script>
+// Initialize Chart
+fetch('/api/data')
+.then(res => res.json())
+.then(data => {
+  const x = data.map(i => i.ip || i.domain || '');
+  const y = data.map(i => i.abuseConfidenceScore || i.malicious || 0);
+  
+  const layout = {
+    margin: { t: 30, r: 30, l: 50, b: 80 },
+    title: 'Threat Scores by IOC',
+    xaxis: {
+      tickangle: -45,
+      automargin: true
+    },
+    yaxis: {
+      title: 'Threat Score'
+    },
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    height: 400
+  };
+
+  const config = {
+    responsive: true,
+    displayModeBar: false
+  };
+
+  Plotly.newPlot('chart', [{
+    x: x,
+    y: y,
+    type: 'bar',
+    marker: {
+      color: y.map(score => {
+        if (score > 75) return '#dc3545';
+        if (score > 25) return '#ffc107';
+        return '#28a745';
+      })
+    }
+  }], layout, config);
+});
+
+// Table Search Functionality
+document.getElementById('tableSearch').addEventListener('input', function(e) {
+  const searchText = e.target.value.toLowerCase();
+  const rows = document.querySelectorAll('#recent tbody tr');
+  
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
+    row.style.display = text.includes(searchText) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

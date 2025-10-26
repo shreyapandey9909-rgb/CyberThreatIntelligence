@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>CTI Dashboard</title>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+  <div class="container">
+<header>
+  <div class="header-content">
+    {% if current_user.is_authenticated %}
+      <p>Logged in as <b>{{ current_user.id }}</b> | <a href="/logout">Logout</a></p>
+    {% endif %}
+  </div>
+  <img src="/static/shield-lock.svg" alt="Security Shield" class="header-logo">
+</header>
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+    <footer>
+      <small>Starter project — add auth, rate-limiting, and real-time feeds for production.</small>
+    </footer>
+  </div>
+</body>
+</html>
